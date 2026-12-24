@@ -1,0 +1,6 @@
+{
+  "name": "FêteList — Party Planner Shopping Agent",
+  "description": "A local party planning dashboard and smart shopping agent with built-in catalog data, guest-scaled recommendations, and budget tracking — no API key required.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
