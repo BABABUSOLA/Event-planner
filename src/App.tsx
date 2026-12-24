@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckSquare,
   ClipboardCheck,
@@ -17,8 +17,9 @@ import {
   INITIAL_PLANS,
   recommendedQuantityForItem,
 } from './data/catalog';
-import { AgentView } from './components/AgentView';
+import { AgentView, type VoiceControlState } from './components/AgentView';
 import { AssistantWidget } from './components/AssistantWidget';
+import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { CartDrawer } from './components/CartDrawer';
 import { CatalogView } from './components/CatalogView';
 import { CheckoutView } from './components/CheckoutView';
@@ -385,6 +386,14 @@ export default function App() {
     showToast('Deleted event plan');
   };
 
+  const sendPromptRef = useRef<(prompt: string) => void>(() => {});
+
+  const voiceHook = useVoiceAssistant({
+    onFinalTranscript: (transcript) => {
+      sendPromptRef.current(transcript);
+    },
+  });
+
   const handleSendPrompt = (prompt: string) => {
     const userMsg: AgentMessage = {
       id: `user-${Date.now()}`,
@@ -401,6 +410,33 @@ export default function App() {
         reply,
       ],
     }));
+    if (voiceHook.autoSpeak && voiceHook.synthesisSupported) {
+      voiceHook.speak(reply.text, reply.id);
+    }
+  };
+
+  useEffect(() => {
+    sendPromptRef.current = handleSendPrompt;
+  });
+
+  const voiceState: VoiceControlState = {
+    recognitionSupported: voiceHook.recognitionSupported,
+    synthesisSupported: voiceHook.synthesisSupported,
+    isListening: voiceHook.isListening,
+    interimTranscript: voiceHook.interimTranscript,
+    voiceError: voiceHook.voiceError,
+    speakingMessageId: voiceHook.speakingMessageId,
+    autoSpeak: voiceHook.autoSpeak,
+    onToggleAutoSpeak: () => {
+      const next = !voiceHook.autoSpeak;
+      voiceHook.setAutoSpeak(next);
+      if (!next) voiceHook.stopSpeaking();
+      showToast(next ? 'Voice replies turned on' : 'Voice replies turned off');
+    },
+    onToggleListening: voiceHook.toggleListening,
+    onSpeakMessage: (messageId, text) => voiceHook.speak(text, messageId),
+    onStopSpeaking: voiceHook.stopSpeaking,
+    onClearVoiceError: voiceHook.clearVoiceError,
   };
 
   const handleApplyAgentAction = (action: AgentAction, messageId?: string) => {
@@ -739,6 +775,7 @@ export default function App() {
                   [activePlan.id]: [createWelcomeMessage(activePlan)],
                 }))
               }
+              voice={voiceState}
             />
           )}
 
@@ -799,6 +836,7 @@ export default function App() {
           }
           canUndo={Boolean(undoSnapshot && undoSnapshot.planId === activePlan.id)}
           onUndo={handleUndo}
+          voice={voiceState}
         />
       )}
 
